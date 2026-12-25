@@ -164,3 +164,11 @@ def test_the_program_opens_and_a_second_copy_defers_to_it(tmp_path):
     finally:
         first.kill()
         first.wait()
+
+
+def test_the_installed_app_starts_itself_with_windows(monkeypatch):
+    from chroniq import startup
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Apps\ChronIQ.exe")
+    assert startup.command() == r'"C:\Apps\ChronIQ.exe" --hidden'

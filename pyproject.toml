@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+build = ["pyinstaller>=6.11", "pillow>=11"]
 
 [project.gui-scripts]
 chroniq = "chroniq.__main__:main"

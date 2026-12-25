@@ -9,6 +9,8 @@ VALUE = "Chroniq"
 
 
 def command() -> str:
+    if getattr(sys, "frozen", False):  # the installed app, which has no separate Python
+        return f'"{sys.executable}" --hidden'
     # pythonw is Python without a black console window.
     python = Path(sys.executable).with_name("pythonw.exe")
     return f'"{python}" -m chroniq --hidden'

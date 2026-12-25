@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chroniq"
+version = "0.1.0"
+description = "Tracks how long you spend in games and other apps on Windows"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "psutil>=6; sys_platform == 'win32'",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["chroniq"]

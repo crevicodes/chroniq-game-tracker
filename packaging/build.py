@@ -45,6 +45,7 @@ def make_program() -> None:
     PyInstaller.__main__.run([
         str(ROOT / "packaging" / "start.py"),
         "--name=ChronIQ",
+        f"--paths={ROOT}",  # it can't follow `pip install -e` to the code by itself
         "--windowed",
         "--noconfirm",
         f"--icon={ICON}",

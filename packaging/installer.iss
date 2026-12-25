@@ -36,6 +36,7 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\build\program\ChronIQ\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "licence.txt"; Flags: ignoreversion
 Source: "third-party.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

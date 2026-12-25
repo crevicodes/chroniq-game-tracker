@@ -90,5 +90,8 @@ To make the installer, install with `pip install -e .[build]` and
 `python packaging/build.py`. GitHub also builds and tests it for every pull
 request.
 
+## Licence
+
+ChronIQ is free to use, change and share under the [MIT licence](LICENSE).
 The fonts are [Jersey 15](https://github.com/scfried/soft-type-jersey) and
 [IBM Plex Sans](https://github.com/IBM/plex), under the Open Font License.

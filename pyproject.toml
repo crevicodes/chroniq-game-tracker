@@ -7,6 +7,8 @@ name = "chroniq"
 version = "0.1.0"
 description = "Tracks how long you spend in games and other apps on Windows"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "PySide6-Essentials>=6.8",

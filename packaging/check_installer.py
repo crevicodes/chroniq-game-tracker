@@ -25,6 +25,9 @@ def wait_for(what: str, check, seconds: int = 60):
         if result := check():
             return result
         time.sleep(0.2)
+    titles = []
+    win32gui.EnumWindows(lambda window, _: titles.append(win32gui.GetWindowText(window)), None)
+    print("Open windows:", sorted({title for title in titles if title}))
     sys.exit(f"Failed: {what}")
 
 

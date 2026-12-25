@@ -1,6 +1,6 @@
 """Uses the real window the way you would, without a screen."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from PySide6.QtCore import Qt
@@ -16,6 +16,7 @@ from chroniq.ui.apps import AppRow, Editor
 from chroniq.ui.palette_screen import PaletteCard
 from chroniq.ui.pictures import trim_icon
 from chroniq.ui.state import State
+from chroniq.ui.summary import day_range
 from chroniq.ui.widgets import DropDown, PixelButton, short_time
 from chroniq.ui.window import MainWindow
 
@@ -74,6 +75,91 @@ def test_summary_filters(window):
     assert window.summary.total_note.text() == "of apps in the last 7 days"
     click(window.summary, "All time")
     settle()
+
+
+@pytest.fixture
+def past(window):
+    """Portal was also open for 2 hours, 10 days ago."""
+    day = date.today() - timedelta(days=10)
+    start = datetime(day.year, day.month, day.day, 15)
+    portal = App("portal", "Portal", "", True)
+    window.state.database.save([Session(portal, start, start + timedelta(hours=2), 7200, 3600)])
+    window.summary.refresh()
+    return day
+
+
+def test_picking_a_day_in_the_calendar(window, past):
+    summary = window.summary
+    assert not summary.forward.isEnabled() and not summary.today_button.isVisible()
+    QTest.mouseClick(summary.day_button, Qt.MouseButton.LeftButton)
+    settle()
+    calendar = summary.calendar
+    assert calendar.isVisible()
+    if calendar.grid.month != past.replace(day=1):
+        QTest.mouseClick(calendar.back, Qt.MouseButton.LeftButton)
+    assert not calendar.back.isEnabled()  # nothing was recorded before that
+    assert calendar.grid.times[past] == 7200
+    if past.day > 1:  # days before the first one can't be picked
+        too_early = calendar.grid.area(past - timedelta(days=1)).center()
+        QTest.mouseClick(calendar.grid, Qt.MouseButton.LeftButton, pos=too_early)
+        assert calendar.isVisible()
+    QTest.mouseClick(
+        calendar.grid, Qt.MouseButton.LeftButton, pos=calendar.grid.area(past).center()
+    )
+    settle()
+    assert not calendar.isVisible()
+    assert summary.total.text() == "2h 00m"
+    assert summary.total_note.text() == f"of gaming on {past.day} {past:%B}"
+    assert not summary.back.isEnabled()
+
+    click(summary, "Go to today")
+    assert summary.total.text() == "1h 30m"
+    assert summary.day is None
+
+
+def test_the_calendar_works_with_the_keyboard(window, past):
+    summary = window.summary
+    summary.day_button.click()
+    grid = summary.calendar.grid
+    for key in (Qt.Key.Key_Up, Qt.Key.Key_Left, Qt.Key.Key_Left, Qt.Key.Key_Left):
+        QTest.keyClick(grid, key)
+    assert grid.day == past and grid.month == past.replace(day=1)
+    QTest.keyClick(grid, Qt.Key.Key_Left)
+    assert grid.day == past
+    QTest.keyClick(grid, Qt.Key.Key_Return)
+    assert summary.day == past
+
+
+def test_stepping_through_days_and_weeks(window, past):
+    summary = window.summary
+    summary.back.click()
+    assert summary.total_note.text() == "of gaming yesterday"
+    summary.forward.click()
+    assert summary.day is None
+    click(summary, "7 days")
+    summary.back.click()
+    assert summary.total.text() == "2h 00m"
+    assert summary.week_grid.isVisible() and not summary.timeline.isVisible()
+    summary.forward.click()
+    assert summary.total_note.text() == "of gaming in the last 7 days"
+
+
+def test_clicking_the_chart_and_all_time_lead_to_a_day(window, past):
+    summary = window.summary
+    chart = summary.chart
+    QTest.mouseClick(chart, Qt.MouseButton.LeftButton, pos=chart.rect().center())
+    assert summary.day == date.today() - timedelta(days=3)
+    click(summary, "All time")
+    summary._pick(past)
+    assert summary.period == "day" and summary.periods.buttons["day"].isChecked()
+    assert "Portal: 3:00 pm to 5:00 pm (2h 00m)" == summary.timeline.note_at(
+        summary.timeline._x(datetime(past.year, past.month, past.day, 16)), 10
+    )
+
+
+def test_day_ranges():
+    assert day_range(date(2026, 12, 10), date(2026, 12, 16)) == "10 to 16 December"
+    assert day_range(date(2026, 11, 28), date(2026, 12, 4)) == "28 November to 4 December"
 
 
 def test_customising_an_app(window):

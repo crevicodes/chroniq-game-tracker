@@ -29,7 +29,9 @@ Then open `.venv\Scripts\chroniq.exe`. Pin it to your taskbar to find it again.
 
 ## Use
 
-- **Summary** shows your totals, charts and statistics.
+- **Summary** shows your totals, charts and statistics for a day, 7 days or all
+  time. Use the arrows to move between days, or click the date to pick one from
+  the calendar. You can also click a day in the chart.
 - **Games and apps** is where you sort, rename and customise each app, or stop
   recording it.
 - **Palettes** changes every colour, the logo included. You can make your own.
@@ -83,7 +85,7 @@ Your data is in `%LOCALAPPDATA%\Chroniq`: `chroniq.db`, your `pictures`, and
 | `chroniq/database.py` | Saves everything |
 | `chroniq/stats.py` | Works out the numbers on the Summary screen |
 | `chroniq/palettes.py` | The palettes |
-| `chroniq/ui/` | The window: one file per screen, plus `widgets.py` for the retro parts and `pixels.py` for the logo and icons |
+| `chroniq/ui/` | The window: one file per screen, plus `calendar.py` for the day picker, `widgets.py` for the retro parts and `pixels.py` for the logo and icons |
 
 To run the tests, install with `pip install -e .[dev]` and run `python -m pytest`.
 

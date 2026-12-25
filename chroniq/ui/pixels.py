@@ -284,6 +284,28 @@ XXX..XXX
 """)
 
 
+ARROW_LEFT = """
+....XX..
+...XXX..
+..XXX...
+.XXX....
+.XXX....
+..XXX...
+...XXX..
+....XX..
+"""
+ARROW_RIGHT = """
+..XX....
+..XXX...
+...XXX..
+....XXX.
+....XXX.
+...XXX..
+..XXX...
+..XX....
+"""
+
+
 def _line(left: int, top: int, length: int) -> Cells:
     return [(left + x, top) for x in range(length)]
 

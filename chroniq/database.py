@@ -225,11 +225,12 @@ class Database:
         ).fetchone()
         return (row and row[0]) or app.name
 
-    def sessions(self, since: date | None = None) -> list[SavedSession]:
+    def sessions(self, since: date | None = None, until: date | None = None) -> list[SavedSession]:
+        """Sessions from `since` up to and including `until`, or all of them."""
         rows = self.connection.execute(
             "SELECT app_id, started_at, ended_at, open_seconds, front_seconds"
-            " FROM sessions WHERE day >= ? ORDER BY started_at",
-            (since.isoformat() if since else "",),
+            " FROM sessions WHERE day >= ? AND day <= ? ORDER BY started_at",
+            ((since or date.min).isoformat(), (until or date.max).isoformat()),
         )
         return [
             SavedSession(
@@ -237,6 +238,19 @@ class Database:
             )
             for app_id, start, end, open_, front in rows
         ]
+
+    def first_day(self) -> date | None:
+        """The first day with anything recorded."""
+        day = self.connection.execute("SELECT MIN(day) FROM sessions").fetchone()[0]
+        return date.fromisoformat(day) if day else None
+
+    def daily_totals(self) -> list[tuple[date, int, float, float]]:
+        """Each day's open and front seconds for each app."""
+        rows = self.connection.execute(
+            "SELECT day, app_id, SUM(open_seconds), SUM(front_seconds)"
+            " FROM sessions GROUP BY day, app_id"
+        )
+        return [(date.fromisoformat(day), *amounts) for day, *amounts in rows]
 
     def setting(self, key: str, default: Any) -> Any:
         row = self.connection.execute(

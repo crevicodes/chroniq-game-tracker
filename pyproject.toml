@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chroniq"
-version = "0.1.0"
+version = "0.2.0"
 description = "Tracks how long you spend in games and other apps on Windows"
 readme = "README.md"
 license = "MIT"

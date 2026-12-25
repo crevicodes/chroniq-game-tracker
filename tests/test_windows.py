@@ -80,6 +80,7 @@ def test_only_one_tracker_can_run():
     code = "from chroniq import windows; print(windows.already_running())"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert result.stdout.strip() == "True"
+    windows._mutex.Close()  # or later tests couldn't start a tracker
 
 
 def test_a_window_from_a_game_folder_is_a_game(test_window):

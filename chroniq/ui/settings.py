@@ -3,10 +3,11 @@
 import logging
 import sys
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QVBoxLayout, QWidget
 
 from chroniq.ui.state import AWAY_CHOICES, State
-from chroniq.ui.widgets import Choice, DropDown, Panel, Switch, label, scrolled
+from chroniq.ui.widgets import Choice, DropDown, Panel, Switch, clear, label, scrolled
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,11 @@ class SettingsScreen(QWidget):
             )
         )
 
+        self.steam_row = QVBoxLayout()
+        page.addLayout(self.steam_row)
+        self._show_steam()
+        state.steam_changed.connect(lambda: QTimer.singleShot(0, self._show_steam))
+
         if sys.platform == "win32":
             from chroniq import startup
 
@@ -64,6 +70,22 @@ class SettingsScreen(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scrolled(content))
+
+    def _show_steam(self) -> None:
+        clear(self.steam_row)
+        accounts = self.state.steam.accounts() if self.state.steam else []
+        options = [(None, "Not linked"), *((a.id, a.name) for a in accounts)]
+        choice = DropDown(options, self.state.steam_account)
+        choice.setFixedWidth(220)
+        choice.setEnabled(bool(accounts))
+        choice.setAccessibleName("Steam account")
+        choice.activated.connect(lambda: self.state.link_steam(choice.currentData()))
+        note = (
+            "Shows your achievements, read from Steam's files on this PC."
+            if accounts
+            else "Sign in to Steam on this PC first, then restart ChronIQ."
+        )
+        self.steam_row.addWidget(self._row("Steam account", note, choice))
 
     def _row(self, name: str, note: str, control: QWidget) -> Panel:
         words = QVBoxLayout()

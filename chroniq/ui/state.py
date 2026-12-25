@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from chroniq import palettes
 from chroniq.database import Database
 from chroniq.palettes import Palette
+from chroniq.steam import Game, Steam
 from chroniq.ui import theme
 from chroniq.ui.pictures import Pictures
 
@@ -18,12 +19,15 @@ AWAY_CHOICES = [(5, "5 minutes"), (10, "10 minutes"), (20, "20 minutes"), (0, "N
 class State(QObject):
     apps_changed = Signal()  # an app was renamed, moved and so on
     palettes_changed = Signal()
+    steam_changed = Signal()  # another Steam account was linked, or none
 
-    def __init__(self, database_path: Path, recorder=None):
+    def __init__(self, database_path: Path, recorder=None, steam: Steam | None = None):
         super().__init__()
         self.database = Database(database_path)
         self.pictures = Pictures(database_path.parent / "pictures")
         self.recorder = recorder  # None when not on Windows
+        self.steam = steam  # None when Steam isn't installed
+        self.steam_account: int | None = self.database.setting("steam_account", None)
         self.count_as: str = self.database.setting("count_as", "open")
         self.keep_in_tray: bool = self.database.setting("keep_in_tray", True)
         self.away_minutes: int = self.database.setting("away_minutes", 5)
@@ -53,6 +57,18 @@ class State(QObject):
     def _apply_away(self) -> None:
         if self.recorder:
             self.recorder.watcher.away_after = self.away_minutes * 60 or float("inf")
+
+    # --- Steam ---
+
+    def link_steam(self, account_id: int | None) -> None:
+        self.steam_account = account_id
+        self.database.save_setting("steam_account", account_id)
+        self.steam_changed.emit()
+
+    def steam_games(self) -> list[Game]:
+        if not self.steam or self.steam_account is None:
+            return []
+        return self.steam.games(self.steam_account)
 
     # --- Apps ---
 

@@ -34,6 +34,8 @@ Then open `.venv\Scripts\chroniq.exe`. Pin it to your taskbar to find it again.
   the calendar. You can also click a day in the chart.
 - **Games and apps** is where you sort, rename and customise each app, or stop
   recording it.
+- **Achievements** shows how complete each of your Steam games is, and every
+  achievement in it. Choose your Steam account there to link it.
 - **Palettes** changes every colour, the logo included. You can make your own.
 - **Settings** covers how time is counted and starting with Windows.
 
@@ -59,6 +61,16 @@ Anything in a folder where Steam, Epic, Riot, GOG, Ubisoft, EA, Battle.net or
 the Xbox app installed a game counts as that game. For games from anywhere
 else, choose Game in Games and apps. It also moves the time you've already spent.
 
+## Where achievements come from
+
+ChronIQ reads the files Steam already keeps on your PC, so it doesn't need your
+password and sends nothing anywhere. Steam adds a game's achievements to those
+files once you've installed or played it on this PC, and updates them while
+Steam is running.
+
+Only Steam is supported. Epic has no official way for other apps to read your
+achievements.
+
 ## Commands
 
 These work without the window:
@@ -80,6 +92,7 @@ Your data is in `%LOCALAPPDATA%\Chroniq`: `chroniq.db`, your `pictures`, and
 | --- | --- |
 | `chroniq/windows.py` | Asks Windows what's open and in front |
 | `chroniq/games.py` | Works out which programs are games |
+| `chroniq/steam.py` | Reads your achievements from Steam's files |
 | `chroniq/tracker.py` | Adds up the time |
 | `chroniq/recorder.py` | Runs the tracker behind the window |
 | `chroniq/database.py` | Saves everything |

@@ -22,7 +22,7 @@ def open_app(hidden: bool = False) -> int:
     if sys.platform != "win32":
         print("Chroniq needs Windows.")
         return 1
-    from chroniq import windows
+    from chroniq import steam, windows
     from chroniq.recorder import Recorder
 
     # Gives Chroniq its own taskbar icon instead of Python's.
@@ -52,7 +52,8 @@ def open_app(hidden: bool = False) -> int:
     sys.excepthook = lambda *error: log.error("Unexpected error", exc_info=error)
 
     recorder = Recorder(path)
-    state = State(path, recorder)
+    steam_folder = steam.find_folder()
+    state = State(path, recorder, steam.Steam(steam_folder) if steam_folder else None)
     recorder.start()
     window = MainWindow(state)
     tray = Tray(app, window, state)

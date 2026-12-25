@@ -11,7 +11,9 @@ from PySide6.QtWidgets import QApplication, QScrollArea
 from chroniq import palettes
 from chroniq.database import Database, Session
 from chroniq.models import App
+from chroniq.steam import LONG_ID, Steam
 from chroniq.ui import theme
+from chroniq.ui.achievements import AchievementList, GameRow
 from chroniq.ui.apps import AppRow, Editor
 from chroniq.ui.palette_screen import PaletteCard
 from chroniq.ui.pictures import trim_icon
@@ -19,6 +21,7 @@ from chroniq.ui.state import State
 from chroniq.ui.summary import day_range
 from chroniq.ui.widgets import DropDown, PixelButton, short_time
 from chroniq.ui.window import MainWindow
+from test_steam import ME, UNLOCKED, achievement, add_game
 
 
 @pytest.fixture(scope="module")
@@ -217,6 +220,84 @@ def test_choosing_an_image(window, tmp_path):
     assert (copy.width(), copy.height()) == (20, 20)
 
 
+@pytest.fixture
+def steam_window(qt, path, tmp_path):
+    folder = tmp_path / "steam"
+    (folder / "config").mkdir(parents=True)
+    (folder / "config" / "loginusers.vdf").write_text(
+        f'"users" {{ "{LONG_ID + ME}" {{ "PersonaName" "Gordon" "Timestamp" "1" }} }}'
+    )
+    three = [achievement("One", "Easy"), achievement("Two"), achievement("Three", "Shh", hidden=1)]
+    add_game(folder, 400, three, data=0b1, times={"0": UNLOCKED}, name="Portal")
+    add_game(folder, 500, three, data=0b111, name="Half-Life")
+    window = MainWindow(State(path, steam=Steam(folder)))
+    window.show()
+    window.menu_buttons[2].click()
+    settle()
+    yield window
+    window.close()
+    window.state.database.close()
+    window.deleteLater()
+
+
+def shown(parent, kind):
+    return [widget for widget in parent.findChildren(kind) if widget.isVisible()]
+
+
+def test_linking_steam_and_browsing_achievements(steam_window):
+    screen = steam_window.achievements
+    assert not shown(screen, GameRow)
+    click(screen, "Link account")
+    assert steam_window.state.database.setting("steam_account", None) == ME
+    assert screen.totals.text().startswith("4 achievements unlocked in 2 Steam games, 1 completed")
+    portal, half_life = shown(screen, GameRow)
+    assert portal.accessibleName() == "Portal, 1 of 3 achievements, In progress"
+    assert portal.isChecked()
+    assert screen.times == {400: 90 * 60}
+
+    [achievements] = shown(screen, AchievementList)
+    assert [a.name for a in achievements.achievements] == ["One", "Two", "Three"]
+    assert achievements.note_at(5, 5) == "One: Easy"
+    assert "Shh" not in achievements.accessibleName()
+    click(screen, "Locked")
+    assert [a.name for a in shown(screen, AchievementList)[0].achievements] == ["Two", "Three"]
+    half_life.click()
+    settle()
+    assert not shown(screen, AchievementList)
+
+    click(screen, "Completed")
+    assert [row.game.name for row in shown(screen, GameRow)] == ["Half-Life"]
+    screen.search.setText("portal")
+    settle()
+    assert not shown(screen, GameRow) and not shown(screen, AchievementList)
+
+
+def test_unlinking_steam_in_settings(steam_window):
+    click(steam_window.achievements, "Link account")
+    steam_window.menu_buttons[4].click()
+    settle()
+    [account] = [
+        d for d in shown(steam_window, DropDown) if d.accessibleName() == "Steam account"
+    ]
+    assert account.currentText() == "Gordon"
+    account.setCurrentIndex(0)
+    account.activated.emit(0)
+    settle()
+    assert steam_window.state.steam_account is None
+    steam_window.menu_buttons[2].click()
+    settle()
+    assert not shown(steam_window.achievements, GameRow)
+
+
+def test_achievements_fit_at_the_smallest_size(steam_window):
+    click(steam_window.achievements, "Link account")
+    steam_window.resize(steam_window.minimumSize())
+    settle()
+    for area in shown(steam_window.achievements, QScrollArea):
+        assert area.widget().width() <= area.viewport().width()
+        assert area.geometry().right() < steam_window.screens.width()
+
+
 def test_palettes_recolour_the_logo_and_are_remembered(window, path):
     def logo_colours():
         image = window.logo.grab().toImage()
@@ -224,7 +305,7 @@ def test_palettes_recolour_the_logo_and_are_remembered(window, path):
             image.pixelColor(x, y).name() for x in range(image.width()) for y in range(image.height())
         }
 
-    window.menu_buttons[2].click()
+    window.menu_buttons[3].click()
     settle()
     assert palettes.DEFAULT.main in logo_colours()
     [sea] = [c for c in window.findChildren(PaletteCard) if c.text() == "Water Level"]

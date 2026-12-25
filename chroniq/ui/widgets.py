@@ -174,6 +174,26 @@ class MenuButton(QPushButton):
             painter.drawText(area, Qt.AlignmentFlag.AlignVCenter, self.text())
 
 
+class ListRow(QPushButton):
+    """A clickable row in a list, marked while it's the picked one."""
+
+    def __init__(self, name: str, picked: bool, height: int):
+        super().__init__()
+        self.setCheckable(True)
+        self.setChecked(picked)
+        self.setAccessibleName(name)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(height)
+
+    def paintEvent(self, event) -> None:
+        palette = theme.current()
+        painter = QPainter(self)
+        if self.isChecked() or self.underMouse() or self.hasFocus():
+            painter.fillRect(self.rect(), QColor(palette.raised))
+        if self.isChecked():
+            painter.fillRect(0, 0, 4, self.height(), QColor(palette.main))
+
+
 class Choice(QWidget):
     """A row of buttons of which one is always chosen."""
 
@@ -359,7 +379,7 @@ class Meter(QWidget):
     def paintEvent(self, event) -> None:
         palette = theme.current()
         painter = QPainter(self)
-        filled = max(BLOCK, round(self.width() * self.share))
+        filled = max(BLOCK, round(self.width() * self.share)) if self.share else 0
         for left in range(0, self.width(), BLOCK + GAP):
             colour = getattr(palette, self.colour) if left < filled else palette.line
             painter.fillRect(left, 0, min(BLOCK, self.width() - left), 10, QColor(colour))

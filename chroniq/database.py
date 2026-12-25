@@ -1,10 +1,12 @@
 """Saves usage to a SQLite file and adds up totals."""
 
+import json
 import os
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 
 from chroniq.models import App
 
@@ -33,11 +35,22 @@ CREATE INDEX IF NOT EXISTS sessions_by_day ON sessions(day);
 # remember how many they have had, so never edit or reorder these: add to the end.
 UPGRADES = [
     [
-        # What Chroniq thinks (1 = game), and what you said ('game', 'app' or nothing).
+        # What Chroniq thinks (1 = game), and what you said: 'game', 'app',
+        # 'off' (don't record it) or nothing.
         "ALTER TABLE apps ADD COLUMN detected_game INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE apps ADD COLUMN marked_as TEXT",
     ],
+    [
+        # Your changes to an app. Empty means "use the original".
+        "ALTER TABLE apps ADD COLUMN custom_name TEXT",
+        "ALTER TABLE apps ADD COLUMN picture TEXT",  # see ui/pictures.py
+        "ALTER TABLE apps ADD COLUMN count_as TEXT",  # 'open' or 'front'
+        "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    ],
 ]
+
+CUSTOM_COLUMNS = ("marked_as", "custom_name", "picture", "count_as")
+KIND = "COALESCE(marked_as, CASE detected_game WHEN 1 THEN 'game' ELSE 'app' END)"
 
 
 @dataclass
@@ -58,6 +71,32 @@ class Total:
     open_seconds: float
     front_seconds: float
     is_game: bool = False
+
+
+@dataclass(frozen=True)
+class SavedApp:
+    """An app as it's stored, including your changes to it."""
+
+    id: int
+    original_name: str
+    path: str
+    kind: str  # 'game', 'app' or 'off'
+    custom_name: str | None
+    picture: str | None
+    count_as: str | None
+
+    @property
+    def name(self) -> str:
+        return self.custom_name or self.original_name
+
+
+@dataclass(frozen=True)
+class SavedSession:
+    app_id: int
+    started_at: datetime
+    ended_at: datetime
+    open_seconds: float
+    front_seconds: float
 
 
 def default_path() -> Path:
@@ -137,11 +176,12 @@ class Database:
         """
         inside = "SELECT id FROM apps WHERE substr(key, 1, length(?)) = ?"
         prefix = folder + "\\"
-        self.connection.execute(
-            "UPDATE apps SET marked_as = COALESCE(marked_as,"
-            f" (SELECT MAX(marked_as) FROM apps WHERE id IN ({inside}))) WHERE id = ?",
-            (prefix, prefix, game_id),
-        )
+        for column in CUSTOM_COLUMNS:
+            self.connection.execute(
+                f"UPDATE apps SET {column} = COALESCE({column},"
+                f" (SELECT MAX({column}) FROM apps WHERE id IN ({inside}))) WHERE id = ?",
+                (prefix, prefix, game_id),
+            )
         self.connection.execute(
             f"UPDATE sessions SET app_id = ? WHERE app_id IN ({inside})",
             (game_id, prefix, prefix),
@@ -150,25 +190,75 @@ class Database:
 
     def find_apps(self, name: str) -> list[tuple[int, str]]:
         """Apps called `name`, or if there are none, apps with `name` in theirs."""
-        apps = self.connection.execute("SELECT id, name FROM apps ORDER BY name").fetchall()
+        apps = self.connection.execute(
+            "SELECT id, COALESCE(custom_name, name) AS shown FROM apps ORDER BY shown"
+        ).fetchall()
         wanted = name.lower()
         exact = [app for app in apps if app[1].lower() == wanted]
         return exact or [app for app in apps if wanted in app[1].lower()]
 
-    def mark(self, app_id: int, marked_as: str | None) -> None:
-        """Say that an app is a 'game' or an 'app'. None goes back to the guess."""
+    def customise(self, app_id: int, **changes: str | None) -> None:
+        """Change any of CUSTOM_COLUMNS for one app. None undoes a change."""
+        with self.connection:
+            for column, value in changes.items():
+                if column not in CUSTOM_COLUMNS:
+                    raise ValueError(f"unknown column {column}")
+                self.connection.execute(
+                    f"UPDATE apps SET {column} = ? WHERE id = ?", (value, app_id)
+                )
+
+    def ignored_keys(self) -> set[str]:
+        """Apps you asked Chroniq not to record."""
+        rows = self.connection.execute("SELECT key FROM apps WHERE marked_as = 'off'")
+        return {key for (key,) in rows}
+
+    def apps(self) -> list[SavedApp]:
+        rows = self.connection.execute(
+            f"SELECT id, name, path, {KIND}, custom_name, picture, count_as FROM apps"
+        )
+        return [SavedApp(*row) for row in rows]
+
+    def shown_name(self, app: App) -> str:
+        """The name you gave an app that is being recorded, or its own."""
+        row = self.connection.execute(
+            "SELECT custom_name FROM apps WHERE key = ?", (app.key,)
+        ).fetchone()
+        return (row and row[0]) or app.name
+
+    def sessions(self, since: date | None = None) -> list[SavedSession]:
+        rows = self.connection.execute(
+            "SELECT app_id, started_at, ended_at, open_seconds, front_seconds"
+            " FROM sessions WHERE day >= ? ORDER BY started_at",
+            (since.isoformat() if since else "",),
+        )
+        return [
+            SavedSession(
+                app_id, datetime.fromisoformat(start), datetime.fromisoformat(end), open_, front
+            )
+            for app_id, start, end, open_, front in rows
+        ]
+
+    def setting(self, key: str, default: Any) -> Any:
+        row = self.connection.execute(
+            "SELECT value FROM settings WHERE key = ?", (key,)
+        ).fetchone()
+        return json.loads(row[0]) if row else default
+
+    def save_setting(self, key: str, value: Any) -> None:
         with self.connection:
             self.connection.execute(
-                "UPDATE apps SET marked_as = ? WHERE id = ?", (marked_as, app_id)
+                "INSERT INTO settings VALUES (?, ?)"
+                " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (key, json.dumps(value)),
             )
 
     def totals(self, since: date | None = None) -> list[Total]:
         """Time per app from `since` until now, or for all time."""
         rows = self.connection.execute(
-            "SELECT apps.name, SUM(open_seconds), SUM(front_seconds),"
-            " CASE WHEN marked_as IS NULL THEN detected_game ELSE marked_as = 'game' END"
+            "SELECT COALESCE(custom_name, name), SUM(open_seconds), SUM(front_seconds),"
+            f" {KIND} = 'game'"
             " FROM sessions JOIN apps ON apps.id = sessions.app_id"
-            " WHERE day >= ? GROUP BY apps.id",
+            f" WHERE day >= ? AND {KIND} != 'off' GROUP BY apps.id",
             (since.isoformat() if since else "",),
         )
         return [Total(name, open_, front, bool(game)) for name, open_, front, game in rows]

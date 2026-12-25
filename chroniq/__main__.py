@@ -1,8 +1,9 @@
-"""The commands: `python -m chroniq run`, `report` and `mark`."""
+"""Opens the window, or runs a command: `python -m chroniq run`, `report` or `mark`."""
 
 import argparse
 import logging
 import sys
+import threading
 from datetime import date, timedelta
 
 from chroniq.database import Database, Total, default_path
@@ -10,8 +11,9 @@ from chroniq.database import Database, Total, default_path
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="chroniq")
-    commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("run", help="track apps until stopped with Ctrl+C")
+    parser.add_argument("--hidden", action="store_true", help="start in the tray, with no window")
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("run", help="track without a window until stopped with Ctrl+C")
     report = commands.add_parser("report", help="show time per app")
     report.add_argument("period", nargs="?", choices=["today", "week", "all"], default="today")
     report.add_argument(
@@ -23,10 +25,16 @@ def main() -> int:
     mark = commands.add_parser("mark", help="correct what counts as a game")
     mark.add_argument("name", help='the name in the report, such as "Minecraft"')
     mark.add_argument(
-        "kind", choices=["game", "app", "auto"], help="auto lets Chroniq decide again"
+        "kind",
+        choices=["game", "app", "off", "auto"],
+        help="off stops recording it, auto lets Chroniq decide again",
     )
     args = parser.parse_args()
 
+    if args.command is None:
+        from chroniq.ui.app import open_app
+
+        return open_app(hidden=args.hidden)
     if args.command == "run":
         return track()
     database = Database(default_path())
@@ -53,13 +61,14 @@ def mark_app(database: Database, name: str, kind: str) -> int:
         return 1
     # Two programs can share a name and look identical in the report, so mark both.
     for app_id, _ in matches:
-        database.mark(app_id, None if kind == "auto" else kind)
+        database.customise(app_id, marked_as=None if kind == "auto" else kind)
     outcome = {
-        "game": "now counts as a game",
-        "app": "now counts as an app",
-        "auto": "is back to Chroniq's own guess",
+        "game": "now counts as a game, including its past time.",
+        "app": "now counts as an app, including its past time.",
+        "off": "is no longer recorded. Its past time is kept.",
+        "auto": "is back to Chroniq's own guess.",
     }
-    print(f"{matches[0][1]} {outcome[kind]}, including its past time.")
+    print(f"{matches[0][1]} {outcome[kind]}")
     return 0
 
 
@@ -84,7 +93,12 @@ def track() -> int:
     library = GameLibrary()
     print("Chroniq is tracking. Press Ctrl+C to stop.")
     try:
-        run(Tracker(database), lambda: windows.take_snapshot(watcher, library))
+        run(
+            Tracker(database),
+            lambda: windows.take_snapshot(watcher, library),
+            stop=threading.Event(),
+            paused=threading.Event(),
+        )
     except KeyboardInterrupt:
         print("Stopped. Your time has been saved.")
     finally:

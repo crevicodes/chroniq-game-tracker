@@ -9,6 +9,7 @@ description = "Tracks how long you spend in games and other apps on Windows"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "PySide6-Essentials>=6.8",
     "psutil>=6; sys_platform == 'win32'",
     "pywin32>=306; sys_platform == 'win32'",
 ]
@@ -16,5 +17,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
+[project.gui-scripts]
+chroniq = "chroniq.__main__:main"
+
 [tool.setuptools]
-packages = ["chroniq"]
+packages = ["chroniq", "chroniq.ui"]
+
+[tool.setuptools.package-data]
+"chroniq.ui" = ["fonts/*"]

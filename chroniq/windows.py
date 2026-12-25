@@ -18,7 +18,7 @@ import winerror
 from chroniq.games import GameLibrary
 from chroniq.models import App, Snapshot, app_key
 
-AWAY_AFTER = 5 * 60  # seconds without keyboard, mouse or controller input
+AWAY_AFTER = 5 * 60  # default seconds without keyboard, mouse or controller input
 
 # Parts of Windows itself: the desktop, taskbar, Start menu, overlays and so on.
 IGNORED_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
@@ -92,6 +92,8 @@ def _app_for_window(window: int, library: GameLibrary) -> App | None:
         if win32gui.GetClassName(window) in IGNORED_CLASSES:
             return None
         _, pid = win32process.GetWindowThreadProcessId(window)
+        if pid == os.getpid():
+            return None  # Chroniq's own window
         path = _program_path(pid)
         if os.path.basename(path).lower() == STORE_FRAME:
             path = _store_app_path(window, pid)
@@ -189,6 +191,7 @@ class InputWatcher:
     """
 
     def __init__(self) -> None:
+        self.away_after: float = AWAY_AFTER
         self.last_controller_use = float("-inf")
         try:
             self.xinput = ctypes.windll.LoadLibrary("xinput1_4.dll")
@@ -201,7 +204,7 @@ class InputWatcher:
         # Both numbers are 32-bit and wrap around after 49 days.
         idle_ms = (win32api.GetTickCount() - win32api.GetLastInputInfo()) & 0xFFFFFFFF
         controller_idle = time.monotonic() - self.last_controller_use
-        return min(idle_ms / 1000, controller_idle) > AWAY_AFTER
+        return min(idle_ms / 1000, controller_idle) > self.away_after
 
     def _controller_in_use(self) -> bool:
         if not self.xinput:

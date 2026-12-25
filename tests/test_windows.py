@@ -108,3 +108,58 @@ def test_reads_the_registry():
     assert games._subkeys(key)
     assert games._read_value(key, "No such value") is None
     assert games._subkeys(r"HKLM\SOFTWARE\No such key") == []
+
+
+def test_the_recorder_saves_real_time(test_window, tmp_path, monkeypatch):
+    from chroniq import tracker
+    from chroniq.database import Database
+    from chroniq.recorder import Recorder
+
+    monkeypatch.setattr(tracker, "CHECK_EVERY", 0.2)
+    recorder = Recorder(tmp_path / "test.db")
+    recorder.start()
+    time.sleep(3)
+    recorder.finish()
+    assert not recorder.is_alive() and not recorder.failed
+    database = Database(tmp_path / "test.db")
+    longest = max(total.open_seconds for total in database.totals())
+    assert 1 < longest < 4
+    database.close()
+
+
+def test_start_with_windows_can_be_switched(monkeypatch):
+    from chroniq import startup
+
+    monkeypatch.setattr(startup, "VALUE", "ChroniqTest")
+    startup.turn_off()
+    assert not startup.is_on()
+    startup.turn_on()
+    assert startup.is_on()
+    startup.turn_off()
+    startup.turn_off()
+    assert not startup.is_on()
+
+
+def test_the_program_opens_and_a_second_copy_defers_to_it(tmp_path):
+    import os
+
+    environment = os.environ | {"LOCALAPPDATA": str(tmp_path), "QT_QPA_PLATFORM": "windows"}
+    command = [sys.executable, "-m", "chroniq"]
+    first = subprocess.Popen(command, env=environment)
+    try:
+        for _ in range(200):
+            if win32gui.FindWindow(None, "ChronIQ"):
+                break
+            assert first.poll() is None, "it closed by itself"
+            time.sleep(0.1)
+        else:
+            pytest.fail("the window did not open")
+        time.sleep(4)
+        assert subprocess.run(command, env=environment, timeout=30).returncode == 0
+        assert first.poll() is None
+        assert (tmp_path / "Chroniq" / "chroniq.db").exists()
+        log = tmp_path / "Chroniq" / "chroniq.log"
+        assert not log.exists() or log.read_text() == ""
+    finally:
+        first.kill()
+        first.wait()

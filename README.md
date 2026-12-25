@@ -1,10 +1,7 @@
-# Chroniq
+# ChronIQ
 
 Tracks how long you spend in games and other apps on Windows.
 Everything is stored on your own PC.
-
-This is an early version: a background tracker and a text report. A proper
-window comes next.
 
 ## Set up
 
@@ -13,26 +10,25 @@ In this folder, run:
 
 ```
 python -m venv .venv
-.venv\Scripts\activate
-pip install -e .[dev]
+.venv\Scripts\python -m pip install -e .
 ```
+
+Then open `.venv\Scripts\chroniq.exe`. Pin it to your taskbar to find it again.
 
 ## Use
 
-| Command | What it does |
-| --- | --- |
-| `python -m chroniq run` | Tracks until you press Ctrl+C |
-| `python -m chroniq report` | Shows today's time per app |
-| `python -m chroniq report week` | Shows the last 7 days (or use `all`) |
-| `python -m chroniq report --front` | Counts only time in front |
-| `python -m chroniq report --games` | Shows only games (or use `--apps`) |
-| `python -m chroniq mark "Minecraft" game` | Corrects a missed game (or use `app` or `auto`) |
+- **Summary** shows your totals, charts and statistics.
+- **Games and apps** is where you sort, rename and customise each app, or stop
+  recording it.
+- **Palettes** changes every colour, the logo included. You can make your own.
+- **Settings** covers how time is counted and starting with Windows.
 
-To check your totals while it tracks, use a second terminal.
+Closing the window keeps recording. ChronIQ stays next to the clock on your
+taskbar, where you can right-click it to pause or quit.
 
 ## How time is counted
 
-Chroniq always records two numbers, so you can switch between them at any time:
+Two numbers are always recorded, so you can switch between them at any time:
 
 - **Open** (the default): the app has a window, even if it's minimised. Apps
   that only sit in the system tray don't count.
@@ -40,24 +36,44 @@ Chroniq always records two numbers, so you can switch between them at any time:
   keyboard, mouse or Xbox controller input. Other controllers count only if
   Windows sees them as Xbox controllers.
 
-Time while the PC is asleep never counts.
+Time while the PC is asleep never counts. When several apps are open at once,
+the big total counts each minute once.
 
 ## How games are recognised
 
 Anything in a folder where Steam, Epic, Riot, GOG, Ubisoft, EA, Battle.net or
 the Xbox app installed a game counts as that game. For games from anywhere
-else, use `mark`. It also moves the time you've already spent.
+else, choose Game in Games and apps. It also moves the time you've already spent.
+
+## Commands
+
+These work without the window:
+
+| Command | What it does |
+| --- | --- |
+| `python -m chroniq run` | Tracks until you press Ctrl+C |
+| `python -m chroniq report` | Shows today's time per app (or add `week` or `all`) |
+| `python -m chroniq report --games` | Shows only games (or use `--apps`) |
+| `python -m chroniq report --front` | Counts only time in front |
+| `python -m chroniq mark "Minecraft" game` | Changes what an app counts as (or use `app`, `off` or `auto`) |
 
 ## Where things are
 
-Your data is in `%LOCALAPPDATA%\Chroniq\chroniq.db`.
+Your data is in `%LOCALAPPDATA%\Chroniq`: `chroniq.db`, your `pictures`, and
+`chroniq.log` if something went wrong.
 
 | File | Job |
 | --- | --- |
 | `chroniq/windows.py` | Asks Windows what's open and in front |
 | `chroniq/games.py` | Works out which programs are games |
 | `chroniq/tracker.py` | Adds up the time |
-| `chroniq/database.py` | Saves it and works out totals |
-| `chroniq/__main__.py` | The commands above |
+| `chroniq/recorder.py` | Runs the tracker behind the window |
+| `chroniq/database.py` | Saves everything |
+| `chroniq/stats.py` | Works out the numbers on the Summary screen |
+| `chroniq/palettes.py` | The palettes |
+| `chroniq/ui/` | The window: one file per screen, plus `widgets.py` for the retro parts and `pixels.py` for the logo and icons |
 
-Run the tests with `python -m pytest`.
+To run the tests, install with `pip install -e .[dev]` and run `python -m pytest`.
+
+The fonts are [Jersey 15](https://github.com/scfried/soft-type-jersey) and
+[IBM Plex Sans](https://github.com/IBM/plex), under the Open Font License.

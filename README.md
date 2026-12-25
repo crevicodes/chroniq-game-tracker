@@ -5,7 +5,9 @@ Everything is stored on your own PC.
 
 ## Install
 
-Run `ChronIQ-Setup-<version>.exe`, then open ChronIQ from the Start menu. It
+Download `ChronIQ-Setup-<version>.exe` from the
+[latest release](https://github.com/crevicodes/chroniq-game-tracker/releases/latest)
+and run it, then open ChronIQ from the Start menu. It
 doesn't need Python or an administrator. Windows may warn you that it doesn't
 recognise the app, because it isn't signed: choose **More info**, then **Run
 anyway**.
@@ -89,6 +91,9 @@ To make the installer, install with `pip install -e .[build]` and
 [Inno Setup 6](https://jrsoftware.org/isdl.php), then run
 `python packaging/build.py`. GitHub also builds and tests it for every pull
 request.
+
+To release a new version, raise `version` in `pyproject.toml` on `main`. Then open
+**Actions**, choose **Installer** and press **Run workflow**.
 
 ## Licence
 

@@ -3,7 +3,17 @@
 Tracks how long you spend in games and other apps on Windows.
 Everything is stored on your own PC.
 
-## Set up
+## Install
+
+Run `ChronIQ-Setup-<version>.exe`, then open ChronIQ from the Start menu. It
+doesn't need Python or an administrator. Windows may warn you that it doesn't
+recognise the app, because it isn't signed: choose **More info**, then **Run
+anyway**.
+
+To update, quit ChronIQ and run the newer installer. Uninstalling keeps your
+recorded time in `%LOCALAPPDATA%\Chroniq`. Delete that folder to remove it too.
+
+## Run from the code
 
 You need Windows and [Python 3.11 or newer](https://www.python.org/downloads/).
 In this folder, run:
@@ -75,5 +85,13 @@ Your data is in `%LOCALAPPDATA%\Chroniq`: `chroniq.db`, your `pictures`, and
 
 To run the tests, install with `pip install -e .[dev]` and run `python -m pytest`.
 
+To make the installer, install with `pip install -e .[build]` and
+[Inno Setup 6](https://jrsoftware.org/isdl.php), then run
+`python packaging/build.py`. GitHub also builds and tests it for every pull
+request.
+
+## Licence
+
+ChronIQ is free to use, change and share under the [MIT licence](LICENSE).
 The fonts are [Jersey 15](https://github.com/scfried/soft-type-jersey) and
 [IBM Plex Sans](https://github.com/IBM/plex), under the Open Font License.

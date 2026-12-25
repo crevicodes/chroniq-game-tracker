@@ -22,3 +22,30 @@ jobs:
           name: ChronIQ-Setup
           path: dist/
           retention-days: 14
+
+  # Runs only when you press "Run workflow" on the Actions page, for main.
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ChronIQ-Setup
+          path: dist
+      - name: Release the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=$(ls dist/ChronIQ-Setup-*.exe)
+          version=$(basename "$file" .exe | sed 's/ChronIQ-Setup-//')
+          cat > notes.md <<END
+          Download **ChronIQ-Setup-$version.exe** below and run it. It needs 64-bit Windows 10 or 11.
+
+          Windows may warn you that it doesn't recognise the app, because it isn't signed. Choose **More info**, then **Run anyway**.
+          END
+          gh release create "v$version" "$file" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "ChronIQ $version" --notes-file notes.md

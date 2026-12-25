@@ -11,11 +11,16 @@ STORE_FOLDER = re.compile(r"^(?P<name>[^_]+)_\d+(\.\d+)+_.*__(?P<publisher>\w+)$
 
 @dataclass(frozen=True)
 class App:
-    """A program on this PC. `key` stays the same when the program updates."""
+    """A program or game on this PC.
+
+    `key` stays the same when the program updates. For a game it's the game's
+    folder, so its launcher, anti-cheat and main program count as one game.
+    """
 
     key: str
     name: str
     path: str
+    is_game: bool = False  # a guess, which you can overrule with `chroniq mark`
 
 
 @dataclass(frozen=True)

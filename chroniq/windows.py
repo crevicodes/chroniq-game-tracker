@@ -15,13 +15,16 @@ import win32gui
 import win32process
 import winerror
 
+from chroniq.games import GameLibrary
 from chroniq.models import App, Snapshot, app_key
 
 AWAY_AFTER = 5 * 60  # seconds without keyboard, mouse or controller input
 
-# Parts of Windows itself: the desktop, taskbar, Start menu and lock screen.
+# Parts of Windows itself: the desktop, taskbar, Start menu, overlays and so on.
 IGNORED_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 IGNORED_PROGRAMS = {
+    "dwm.exe",
+    "edgegameassist.exe",
     "lockapp.exe",
     "logonui.exe",
     "searchapp.exe",
@@ -31,23 +34,29 @@ IGNORED_PROGRAMS = {
     "textinputhost.exe",
 }
 
+# Programs whose own name for themselves is confusing.
+FRIENDLY_NAMES = {
+    "steamwebhelper.exe": "Steam",
+    "windowsterminal.exe": "Windows Terminal",
+}
+
 # Microsoft Store apps are drawn inside a frame that belongs to this program.
 STORE_FRAME = "applicationframehost.exe"
 DWMWA_CLOAKED = 14
 
 
-def take_snapshot(input_watcher: "InputWatcher") -> Snapshot:
+def take_snapshot(input_watcher: "InputWatcher", library: GameLibrary) -> Snapshot:
     open_apps = set()
     for window in _all_windows():
         if _is_app_window(window):
-            app = _app_for_window(window)
+            app = _app_for_window(window, library)
             if app:
                 open_apps.add(app)
 
     front_app = None
     window = win32gui.GetForegroundWindow()
     if window and not input_watcher.is_away():
-        front_app = _app_for_window(window)
+        front_app = _app_for_window(window, library)
     return Snapshot(frozenset(open_apps), front_app)
 
 
@@ -78,7 +87,7 @@ def _is_app_window(window: int) -> bool:
         return False  # the window closed while we were looking at it
 
 
-def _app_for_window(window: int) -> App | None:
+def _app_for_window(window: int, library: GameLibrary) -> App | None:
     try:
         if win32gui.GetClassName(window) in IGNORED_CLASSES:
             return None
@@ -90,6 +99,10 @@ def _app_for_window(window: int) -> App | None:
         return None  # the window or program closed while we were looking at it
     if not path or os.path.basename(path).lower() in IGNORED_PROGRAMS:
         return None
+    game = library.find(path)
+    if game:
+        folder, name = game
+        return App(app_key(folder), name, path, is_game=True)
     return App(app_key(path), _display_name(path), path)
 
 
@@ -136,7 +149,10 @@ def _is_cloaked(window: int) -> bool:
 @lru_cache(maxsize=None)
 def _display_name(path: str) -> str:
     """The name the developer gave the program, or its file name."""
-    file_name = os.path.splitext(os.path.basename(path))[0]
+    program = os.path.basename(path)
+    if program.lower() in FRIENDLY_NAMES:
+        return FRIENDLY_NAMES[program.lower()]
+    file_name = os.path.splitext(program)[0]
     try:
         language, codepage = win32api.GetFileVersionInfo(path, r"\VarFileInfo\Translation")[0]
         name = win32api.GetFileVersionInfo(

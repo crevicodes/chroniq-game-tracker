@@ -1,4 +1,4 @@
-"""The commands: `python -m chroniq run` and `python -m chroniq report`."""
+"""The commands: `python -m chroniq run`, `report` and `mark`."""
 
 import argparse
 import logging
@@ -17,15 +17,49 @@ def main() -> int:
     report.add_argument(
         "--front", action="store_true", help="count only time in front, not all time open"
     )
+    only = report.add_mutually_exclusive_group()
+    only.add_argument("--games", action="store_true", help="show only games")
+    only.add_argument("--apps", action="store_true", help="show only apps that aren't games")
+    mark = commands.add_parser("mark", help="correct what counts as a game")
+    mark.add_argument("name", help='the name in the report, such as "Minecraft"')
+    mark.add_argument(
+        "kind", choices=["game", "app", "auto"], help="auto lets Chroniq decide again"
+    )
     args = parser.parse_args()
 
     if args.command == "run":
         return track()
     database = Database(default_path())
     try:
-        print(format_report(database.totals(period_start(args.period, date.today())), args.front))
+        if args.command == "mark":
+            return mark_app(database, args.name, args.kind)
+        totals = database.totals(period_start(args.period, date.today()))
+        if args.games or args.apps:
+            totals = [total for total in totals if total.is_game == args.games]
+        print(format_report(totals, args.front))
     finally:
         database.close()
+    return 0
+
+
+def mark_app(database: Database, name: str, kind: str) -> int:
+    matches = database.find_apps(name)
+    if not matches:
+        print(f'No app called "{name}" has been tracked yet.')
+        return 1
+    if len({found.lower() for _, found in matches}) > 1:
+        print(f'"{name}" could be any of these. Use the full name:')
+        print("\n".join(f"  {found}" for _, found in matches))
+        return 1
+    # Two programs can share a name and look identical in the report, so mark both.
+    for app_id, _ in matches:
+        database.mark(app_id, None if kind == "auto" else kind)
+    outcome = {
+        "game": "now counts as a game",
+        "app": "now counts as an app",
+        "auto": "is back to Chroniq's own guess",
+    }
+    print(f"{matches[0][1]} {outcome[kind]}, including its past time.")
     return 0
 
 
@@ -34,6 +68,7 @@ def track() -> int:
         print("Chroniq can only track apps on Windows.")
         return 1
     from chroniq import windows
+    from chroniq.games import GameLibrary
     from chroniq.tracker import Tracker, run
 
     if windows.already_running():
@@ -46,9 +81,10 @@ def track() -> int:
         filename=path.with_name("chroniq.log"), format="%(asctime)s %(levelname)s %(message)s"
     )
     watcher = windows.InputWatcher()
+    library = GameLibrary()
     print("Chroniq is tracking. Press Ctrl+C to stop.")
     try:
-        run(Tracker(database), lambda: windows.take_snapshot(watcher))
+        run(Tracker(database), lambda: windows.take_snapshot(watcher, library))
     except KeyboardInterrupt:
         print("Stopped. Your time has been saved.")
     finally:

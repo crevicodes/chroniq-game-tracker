@@ -39,6 +39,37 @@ def label(text: str = "", look: str = "", wrap: bool = False) -> QLabel:
     return result
 
 
+class NameLabel(QLabel):
+    """One line of text that ends in "…" when it doesn't fit."""
+
+    def __init__(self, text: str, look: str):
+        super().__init__(text)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setProperty("look", look)
+        self.setToolTip(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(40, super().minimumSizeHint().height())
+
+    def paintEvent(self, event) -> None:
+        text = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, self.width()
+        )
+        QPainter(self).drawText(self.rect(), Qt.AlignmentFlag.AlignVCenter, text)
+
+
+class BigNumber(QLabel):
+    """The main total. A plain label leaves a big gap below this font's digits."""
+
+    def __init__(self):
+        super().__init__()
+        self.setProperty("look", "huge")
+        self.setFixedHeight(64)
+
+    def paintEvent(self, event) -> None:
+        QPainter(self).drawText(0, self.height() - 10, self.text())
+
+
 def scrolled(content: QWidget) -> QScrollArea:
     content.setObjectName("scrolled")
     area = QScrollArea()
@@ -256,7 +287,7 @@ class BarChart(QWidget):
             slot = QRectF(centre - column / 2, 0, column, text_height)
             painter.setPen(QColor(palette.text if bar.highlighted else palette.muted))
             painter.setFont(theme.text_font(13, bold=True))
-            amount = f"{round(bar.seconds / 3600)}h" if tight else format_time(bar.seconds)
+            amount = short_time(bar.seconds) if tight else format_time(bar.seconds)
             painter.drawText(slot, Qt.AlignmentFlag.AlignCenter, amount)
             painter.setFont(theme.text_font(13))
             slot.moveTop(self.height() - text_height)
@@ -326,6 +357,14 @@ class HourBlocks(QWidget):
             painter.setPen(QColor(palette.muted))
             painter.setFont(theme.text_font(13))
             painter.drawText(slot, Qt.AlignmentFlag.AlignVCenter, hour_name(index))
+
+
+def short_time(seconds: float) -> str:
+    """Like format_time, but short enough for narrow columns: "42m", "1.9h", "137h"."""
+    if round(seconds / 60) < 60:
+        return format_time(seconds)
+    hours = seconds / 3600
+    return f"{hours:.1f}h" if hours < 9.95 else f"{hours:.0f}h"
 
 
 def hour_name(block: int) -> str:

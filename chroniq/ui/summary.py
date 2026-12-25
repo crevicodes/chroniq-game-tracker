@@ -8,7 +8,8 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QVBoxLayout, QWidget
 from chroniq.stats import Summary, format_time, summarise
 from chroniq.ui.state import State
 from chroniq.ui.widgets import (
-    AppPicture, BarChart, Choice, HourBlocks, Meter, Panel, clear, hour_name, label, scrolled,
+    AppPicture, BarChart, BigNumber, Choice, HourBlocks, Meter, NameLabel, Panel, clear,
+    hour_name, label, scrolled,
 )  # fmt: skip
 
 KINDS = [("game", "Games"), ("app", "Apps"), ("all", "All")]
@@ -48,15 +49,15 @@ class SummaryScreen(QWidget):
         filters.addStretch()
         filters.addWidget(periods)
 
-        self.total, self.total_note = label(look="huge"), label(look="lead", wrap=True)
-        self.total.setFixedHeight(78)  # the font leaves a lot of room below its digits
+        self.total, self.total_note = BigNumber(), label(look="lead", wrap=True)
         self.total_note.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.chart = BarChart()
         words = QVBoxLayout()
-        words.addStretch()
+        words.setSpacing(4)
+        words.addStretch(1)
         words.addWidget(self.total)
         words.addWidget(self.total_note)
-        words.addStretch()
+        words.addStretch(1)
         hero_row = QHBoxLayout()
         hero_row.setSpacing(32)
         hero_row.addLayout(words, 1)
@@ -146,8 +147,9 @@ class SummaryScreen(QWidget):
         for row, (app, seconds) in enumerate(summary.top[:TOP_COUNT]):
             meter = Meter(seconds / summary.top[0][1], COLOURS[app.kind])
             self.top_rows.addWidget(AppPicture(self.state.pictures, app, 40), row * 3, 0, 2, 1)
-            self.top_rows.addWidget(label(app.name, "strong"), row * 3, 1)
-            self.top_rows.addWidget(label(format_time(seconds), "strong"), row * 3, 2)
+            self.top_rows.addWidget(NameLabel(app.name, "strong"), row * 3, 1)
+            time = label(format_time(seconds), "strong")
+            self.top_rows.addWidget(time, row * 3, 2, Qt.AlignmentFlag.AlignRight)
             self.top_rows.addWidget(meter, row * 3 + 1, 1, 1, 2)
             self.top_rows.setRowMinimumHeight(row * 3 + 2, 6)
         if not summary.top:

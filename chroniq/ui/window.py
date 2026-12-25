@@ -1,6 +1,7 @@
 """The main window: the side menu and the four screens."""
 
 from PySide6.QtCore import QTimer, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QButtonGroup, QHBoxLayout, QMainWindow, QStackedWidget, QVBoxLayout, QWidget,
 )  # fmt: skip
@@ -25,8 +26,10 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.state = state
         self.setWindowTitle("ChronIQ")
-        self.setMinimumSize(1040, 640)
-        self.resize(1280, 900)
+        self.setMinimumSize(1180, 640)
+        # Fit the smallest monitor, with room for the title bar.
+        room = min(s.availableGeometry().height() for s in QGuiApplication.screens())
+        self.resize(1280, min(900, room - 40))
 
         self.summary = SummaryScreen(state)
         self.apps = AppsScreen(state)

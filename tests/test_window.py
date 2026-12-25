@@ -4,9 +4,9 @@ from datetime import datetime, timedelta
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QScrollArea
 
 from chroniq import palettes
 from chroniq.database import Database, Session
@@ -14,8 +14,9 @@ from chroniq.models import App
 from chroniq.ui import theme
 from chroniq.ui.apps import AppRow, Editor
 from chroniq.ui.palette_screen import PaletteCard
+from chroniq.ui.pictures import trim_icon
 from chroniq.ui.state import State
-from chroniq.ui.widgets import DropDown, PixelButton
+from chroniq.ui.widgets import DropDown, PixelButton, short_time
 from chroniq.ui.window import MainWindow
 
 
@@ -172,3 +173,32 @@ def test_nothing_recorded_yet(qt, tmp_path):
     assert window.summary.total.text() == "0m"
     window.close()
     window.state.database.close()
+
+
+def test_small_icons_are_cut_out_of_their_empty_image(qt):
+    icon = QPixmap(256, 256)
+    icon.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(icon)
+    painter.fillRect(2, 3, 45, 45, QColor("#ff0000"))
+    painter.end()
+    trimmed = trim_icon(icon)
+    assert trimmed.width() == trimmed.height() == 45
+    assert trimmed.toImage().pixelColor(0, 0).name() == "#ff0000"
+
+    icon.fill(QColor("#00ff00"))
+    assert trim_icon(icon).width() == 96
+
+
+def test_short_times():
+    times = [0, 42 * 60, 59.8 * 60, 114 * 60, 137 * 3600]
+    assert [short_time(seconds) for seconds in times] == ["0m", "42m", "1.0h", "1.9h", "137h"]
+
+
+def test_everything_fits_at_the_smallest_size(window):
+    window.resize(window.minimumSize())
+    for button in window.menu_buttons:
+        button.click()
+        settle()
+        for area in window.screens.currentWidget().findChildren(QScrollArea):
+            assert area.widget().width() <= area.viewport().width()
+            assert area.geometry().right() < window.screens.width()

@@ -14,7 +14,7 @@ from chroniq.stats import format_time
 from chroniq.ui import pixels, theme
 from chroniq.ui.state import State
 from chroniq.ui.widgets import (
-    AppPicture, Choice, DropDown, Panel, PixelButton, clear, label, scrolled,
+    AppPicture, Choice, DropDown, NameLabel, Panel, PixelButton, clear, label, scrolled,
 )  # fmt: skip
 
 KINDS = [("game", "Game"), ("app", "App"), ("off", "Don't record")]
@@ -36,7 +36,7 @@ class AppRow(QPushButton):
         words.setSpacing(0)
         words.addStretch()
         for text, look in ((app.name, "strong"), (note, "muted")):
-            line = label(text, look)
+            line = NameLabel(text, look)
             line.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             words.addWidget(line)
         words.addStretch()
@@ -65,6 +65,7 @@ class Editor(Panel):
         title, kind = label(app.name, "heading", wrap=True), dict(KINDS)[app.kind]
         renamed = f"Originally {app.original_name}" if app.custom_name else kind
         words = QVBoxLayout()
+        words.setSpacing(0)
         words.addWidget(title)
         words.addWidget(label(renamed, "muted", wrap=True))
         head = QHBoxLayout()

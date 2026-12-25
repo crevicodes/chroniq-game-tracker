@@ -241,6 +241,16 @@ XXX..XXX
 XXX..XXX
 XXX..XXX
 """,
+    "achievements": """
+XXXXXXXX
+X.XXXX.X
+X.XXXX.X
+.XXXXXX.
+..XXXX..
+...XX...
+...XX...
+.XXXXXX.
+""",
     "palettes": """
 ...XX...
 ...XX...

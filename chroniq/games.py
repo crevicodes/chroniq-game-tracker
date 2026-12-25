@@ -73,9 +73,15 @@ class GameLibrary:
 
 def steam() -> Games:
     steam_folder = _read_value(r"HKCU\Software\Valve\Steam", "SteamPath")
-    if not steam_folder:
-        return
-    libraries = Path(steam_folder) / "steamapps" / "libraryfolders.vdf"
+    if steam_folder:
+        for app_id, folder, name in steam_games(Path(steam_folder)):
+            if app_id not in STEAM_NOT_GAMES:
+                yield folder, name
+
+
+def steam_games(steam_folder: Path) -> Iterator[tuple[str, str, str]]:
+    """The (id, folder, name) of everything Steam has installed."""
+    libraries = steam_folder / "steamapps" / "libraryfolders.vdf"
     if not libraries.exists():
         return
     for library in steam_values(_read_text(libraries), "path"):
@@ -84,8 +90,8 @@ def steam() -> Games:
             app_ids = steam_values(text, "appid")
             names = steam_values(text, "name")
             folders = steam_values(text, "installdir")
-            if app_ids and names and folders and app_ids[0] not in STEAM_NOT_GAMES:
-                yield str(Path(library) / "steamapps" / "common" / folders[0]), names[0]
+            if app_ids and names and folders:
+                yield app_ids[0], str(Path(library) / "steamapps" / "common" / folders[0]), names[0]
 
 
 def steam_values(text: str, key: str) -> list[str]:

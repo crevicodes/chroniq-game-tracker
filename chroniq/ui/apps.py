@@ -4,17 +4,16 @@ from collections import Counter
 from datetime import date, timedelta
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QFileDialog, QHBoxLayout, QLineEdit, QMessageBox, QVBoxLayout, QWidget,
 )  # fmt: skip
 
 from chroniq.database import SavedApp
 from chroniq.stats import format_time
-from chroniq.ui import pixels, theme
+from chroniq.ui import pixels
 from chroniq.ui.state import State
 from chroniq.ui.widgets import (
-    AppPicture, Choice, DropDown, NameLabel, Panel, PixelButton, clear, label, scrolled,
+    AppPicture, Choice, DropDown, ListRow, NameLabel, Panel, PixelButton, clear, label, scrolled,
 )  # fmt: skip
 
 KINDS = [("game", "Game"), ("app", "App"), ("off", "Don't record")]
@@ -22,16 +21,11 @@ GROUPS = [("all", "All"), ("game", "Games"), ("app", "Apps"), ("off", "Not recor
 COUNT_AS = [(None, "Default"), ("open", "Open"), ("front", "In front")]
 
 
-class AppRow(QPushButton):
+class AppRow(ListRow):
     """The clickable part of a row: picture, name and recent time."""
 
     def __init__(self, state: State, app: SavedApp, note: str, picked: bool):
-        super().__init__()
-        self.setCheckable(True)
-        self.setChecked(picked)
-        self.setAccessibleName(f"Customise {app.name}")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(64)
+        super().__init__(f"Customise {app.name}", picked, height=64)
         words = QVBoxLayout()
         words.setSpacing(0)
         words.addStretch()
@@ -45,14 +39,6 @@ class AppRow(QPushButton):
         row.setSpacing(14)
         row.addWidget(AppPicture(state.pictures, app, 40))
         row.addLayout(words, 1)
-
-    def paintEvent(self, event) -> None:
-        palette = theme.current()
-        painter = QPainter(self)
-        if self.isChecked() or self.underMouse() or self.hasFocus():
-            painter.fillRect(self.rect(), QColor(palette.raised))
-        if self.isChecked():
-            painter.fillRect(0, 0, 4, self.height(), QColor(palette.main))
 
 
 class Editor(Panel):

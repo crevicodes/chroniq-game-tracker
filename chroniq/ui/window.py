@@ -1,4 +1,4 @@
-"""The main window: the side menu and the four screens."""
+"""The main window: the side menu and the five screens."""
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QGuiApplication
@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 )  # fmt: skip
 
 from chroniq.ui import pixels
+from chroniq.ui.achievements import AchievementsScreen
 from chroniq.ui.apps import AppsScreen
 from chroniq.ui.palette_screen import PalettesScreen
 from chroniq.ui.settings import SettingsScreen
@@ -33,6 +34,7 @@ class MainWindow(QMainWindow):
 
         self.summary = SummaryScreen(state)
         self.apps = AppsScreen(state)
+        self.achievements = AchievementsScreen(state)
         self.screens = QStackedWidget()
         body = QWidget()
         row = QHBoxLayout(body)
@@ -63,6 +65,7 @@ class MainWindow(QMainWindow):
         for name, key, screen in (
             ("Summary", "summary", self.summary),
             ("Games and apps", "apps", self.apps),
+            ("Achievements", "achievements", self.achievements),
             ("Palettes", "palettes", PalettesScreen(self.state)),
             ("Settings", "settings", SettingsScreen(self.state)),
         ):
@@ -101,7 +104,7 @@ class MainWindow(QMainWindow):
 
     def show_screen(self, screen: QWidget) -> None:
         self.screens.setCurrentWidget(screen)
-        if screen in (self.summary, self.apps):
+        if screen in (self.summary, self.apps, self.achievements):
             screen.refresh()
 
     def _repeat(self, every: int, action) -> None:
@@ -138,6 +141,8 @@ class MainWindow(QMainWindow):
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self._refresh_summary()
+        if self.screens.currentWidget() is self.achievements:
+            self.achievements.refresh()
 
     def closeEvent(self, event) -> None:
         super().closeEvent(event)

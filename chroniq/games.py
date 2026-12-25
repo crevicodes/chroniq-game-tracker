@@ -119,7 +119,10 @@ def riot_folder(text: str) -> str | None:
     if not match:
         return None
     folder = match[1].strip().replace("/", "\\").rstrip("\\")
-    folder = folder.removesuffix("\\live")  # VALORANT is in "VALORANT\live"
+    # VALORANT is in "VALORANT\live" and Teamfight Tactics in "Teamfight Tactics\Live".
+    parent, _, last = folder.rpartition("\\")
+    if last.lower() == "live":
+        folder = parent
     return None if folder.lower().endswith("riot client") else folder
 
 

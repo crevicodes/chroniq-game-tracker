@@ -94,6 +94,7 @@ def test_epic_skips_unreal_engine_and_broken_files(tmp_path, monkeypatch):
     [
         ("C:/Riot Games/League of Legends", r"C:\Riot Games\League of Legends"),
         ("C:/Riot Games/VALORANT/live", r"C:\Riot Games\VALORANT"),
+        ("C:/Riot Games/Teamfight Tactics/Live", r"C:\Riot Games\Teamfight Tactics"),
         ("C:/Riot Games/Riot Client", None),
     ],
 )
